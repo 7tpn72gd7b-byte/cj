@@ -29,9 +29,23 @@ async function handleHistory(request,env,restore=false){let account=await reques
 async function handleAudit(request,env){let account=await requestAccount(request,env);if(!account)return json({error:'Autenticação necessária'},401);if(request.method!=='GET')return json({error:'Método não permitido'},405);let context=await stateContext(account,env),url=new URL(request.url),client=url.searchParams.get('clientId');if(!client||!/^[a-zA-Z0-9_-]+$/.test(client))return json({error:'Cliente inválido'},400);let prefix='audit/'+context.scope+'/'+client+'/',listing=await env.BUCKET.list({prefix,limit:20,cursor:url.searchParams.get('cursor')||undefined});let items=[];for(let obj of listing.objects){let row=await env.BUCKET.get(obj.key);if(row)items.push(await row.json())}return json({items,cursor:listing.truncated?listing.cursor:null})}
 
 async function handleBackupStatus(request,env){
- if(request.method!=='GET')return json({error:'Método não permitido'},405);
+ if(!['GET','POST'].includes(request.method))return json({error:'Método não permitido'},405);
+ if(request.method==='POST'&&request.headers.get('Origin')!==new URL(request.url).origin)return json({error:'Origem inválida'},403);
  let account=await requestAccount(request,env);if(!account)return json({error:'Autenticação necessária'},401);
  let context=await stateContext(account,env);if(!context.team.isAdmin)return json({error:'Somente o administrador pode consultar este status.'},403);
+ if(request.method==='POST'){
+  const source=await env.BUCKET.get(context.key);
+  if(!source)return json({error:'A base ainda não tem registros salvos.'},409);
+  const data=await source.json();
+  if(!['clients','events','trainings'].every(key=>Array.isArray(data?.[key])))return json({error:'A base não está em um formato válido para backup.'},422);
+  const key='versions/'+context.scope+'/'+descendingStamp()+'.json';
+  const at=new Date().toISOString(),reason='Backup manual';
+  const body=JSON.stringify({data,at,actor:account.name,reason});
+  await env.BUCKET.put(key,body,{httpMetadata:{contentType:'application/json'}});
+  const saved=await env.BUCKET.get(key);
+  if(!saved||await saved.text()!==body)return json({error:'Não foi possível confirmar a gravação do backup.'},503);
+  return json({latest:{at,reason,clients:data.clients.length}},201);
+ }
  let listing=await env.BUCKET.list({prefix:'versions/'+context.scope+'/',limit:1}),latest=null;
  if(listing.objects.length){let obj=await env.BUCKET.get(listing.objects[0].key);if(obj){let snap=await obj.json();latest={at:snap.at,reason:snap.reason,clients:snap.data?.clients?.length||0}}}
  let scheduled=null,cursor;do{let runs=await env.BUCKET.list({prefix:'scheduled-backup-runs/',limit:1000,cursor});for(let obj of runs.objects){if(obj.key.includes('/verification-'))continue;let saved=await env.BUCKET.get(obj.key);if(!saved)continue;let run=await saved.json();if(run.saved&&run.key?.startsWith('versions/'+context.scope+'/')&&(!scheduled||run.at>scheduled.at))scheduled={at:run.at,slot:run.slot};}cursor=runs.truncated?runs.cursor:undefined}while(cursor);

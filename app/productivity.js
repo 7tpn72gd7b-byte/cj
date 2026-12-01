@@ -41,5 +41,19 @@ function addReportShortcuts(){if($('reportShortcuts'))return;$('view').insertAdj
 function quickReport(kind){persistReportView();if(reportMode==='entries'){if(kind==='csv')exportEntryReport();else printEntryReport()}else if(kind==='csv')exportConsolidated();else printConsolidated()}
 async function loadLatestBackup(compact=false){let box=$('latestBackupStatus');if(!box)return;try{let response=await fetchTimed('/api/backup-status',{cache:'no-store'}),result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível consultar o backup.');if($('latestBackupStatus')!==box)return;if(compact){box.innerHTML=result.latest?'<span class="backup-confirmed">✓</span> Último backup confirmado · '+esc(new Date(result.latest.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}))+' · Brasília':'Nenhuma cópia confirmada nesta base.';return}box.innerHTML=result.latest?`<span class="tag ok">Cópia confirmada</span><p>Último backup: <strong>${esc(new Date(result.latest.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}))}</strong> · Brasília<br>${esc(result.latest.reason)} · ${result.latest.clients} cliente(s)</p><p class="hint">${result.scheduled?`Último backup programado confirmado: ${esc(new Date(result.scheduled.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}))} · Brasília.`:'Nenhuma execução programada confirmada nesta base ainda.'}</p>`:'<p>Nenhuma cópia confirmada nesta base.</p>'}catch(e){if($('latestBackupStatus')===box)box.innerHTML='<p class="error">'+esc(e.message)+'</p><button class="secondary" onclick="loadLatestBackup()">Tentar novamente</button>'}}
 const baseBackup=backup;
-backup=function(){baseBackup();if(isTeamAdmin&&!legacyMode){$('view').insertAdjacentHTML('afterbegin','<section class="panel"><h2>Último backup</h2><div id="latestBackupStatus">Consultando…</div></section>');loadLatestBackup()}};
+async function createManualBackup(button){
+ const feedback=$('manualBackupStatus');
+ button.disabled=true;
+ feedback.textContent='Criando backup no servidor…';
+ try{
+  const response=await fetchTimed('/api/backup-status',{method:'POST'});
+  const result=await response.json();
+  if(!response.ok||!result.latest)throw Error(result.error||'Não foi possível confirmar o backup.');
+  feedback.textContent='Backup manual confirmado · '+result.latest.clients+' cliente(s).';
+  await loadLatestBackup();
+  if($('serverBackups')?.childElementCount)await loadServerBackups();
+ }catch(error){feedback.textContent=error.message}
+ finally{button.disabled=false}
+}
+backup=function(){baseBackup();if(isTeamAdmin&&!legacyMode){$('view').insertAdjacentHTML('afterbegin','<section class="panel"><h2>Último backup</h2><div id="latestBackupStatus">Consultando…</div><p><button type="button" onclick="createManualBackup(this)">Fazer backup agora</button></p><p id="manualBackupStatus" class="hint" role="status"></p></section>');loadLatestBackup()}};
 window.addEventListener('DOMContentLoaded',()=>{let actions=document.querySelector('.top > .actions');if(actions)actions.insertAdjacentHTML('afterbegin','<button class="secondary" onclick="globalSearch()">⌕ Buscar cliente</button>');$('nav-dashboard').textContent='▦ Meu dia'});

@@ -1,3 +1,8 @@
+## Versão 58 — 01/12/2026
+
+- Administradores podem criar e conferir um backup manual no servidor pela área Backup.
+- A cópia aparece no histórico e contém os registros já salvos na base.
+
 ## Versão 57 — 01/12/2026
 
 - A ativação da carteira sugere a data atual de Brasília e permite escolher a data real no formulário e no Kanban.
