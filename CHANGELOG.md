@@ -1,3 +1,9 @@
+## v58 — data da ativação da carteira — 01/12/2026
+
+- Sugere a data de hoje em Brasília no lançamento da ativação e permite escolher uma data anterior na ficha e no Kanban.
+- Respeita a data de início da implantação e impede datas futuras.
+- A confirmação da ativação informa se a gravação chegou ao servidor.
+
 ## v57.3 — salvamento na Netlify — 24/11/2026
 
 - Corrige a transmissão da versão da base pela Netlify, preservando a proteção contra edições simultâneas.

@@ -9,7 +9,7 @@ function kanbanTransition(c,target,values,day){
  const from=kanbanStage(c);if(!Number.isInteger(target)||target<=from||target>4)return {error:'Arraste para uma etapa seguinte. Para corrigir etapas anteriores, edite as datas do cadastro.'};
  const next={...c};
  // Apenas datas realmente informadas: não inventar marcos antigos ao pular colunas.
- for(let i=0;i<target;i++){const key=kanbanDateFields[i];if(key==='activationDate')next[key]=day;else if(!next[key])next[key]=String(values[key]||'').trim();if(!dayDate(next[key]))return {error:'Informe uma data válida para '+labels[key]+'.'};if(next[key]>day)return {error:labels[key]+': use a data em que a etapa aconteceu, até hoje.'}}
+ for(let i=0;i<target;i++){const key=kanbanDateFields[i];if(key==='activationDate')next[key]=String(values[key]??day).trim();else if(!next[key])next[key]=String(values[key]||'').trim();if(!dayDate(next[key]))return {error:'Informe uma data válida para '+labels[key]+'.'};if(next[key]>day)return {error:labels[key]+': use a data em que a etapa aconteceu, até hoje.'}}
  const issue=clientDateMessage(next);if(issue)return {error:issue};
  for(const [a,b]of [['arrival','contractPortal'],['contractPortal','contractSigned'],['contractSigned','implementation'],['implementation','activationDate']])if(next[a]&&next[b]&&next[b]<next[a])return {error:labels[b]+' não pode ser anterior a '+labels[a]+'.'};
  if(target===4){const ticket=String(values.activationTicket||'').trim();if(!ticket||ticket.length>100)return {error:'Informe o ticket de ativação, com até 100 caracteres.'};next.activationTicket=ticket;next.activationStatus='Ativada';next.postActivation=true;captureActivationSeller(next,c)}
@@ -54,7 +54,7 @@ function kanbanMove(id,target=null){
 function kanbanMoveFields(id){
  const c=db.clients.find(c=>c.id===id),box=$('kanbanMoveFields'),form=$('kanbanMoveForm');if(!c||!box||!form)return;
  const values=Object.fromEntries(new FormData(form)),target=Number(form.elements.target.value);
- box.innerHTML=kanbanDateFields.slice(0,target).filter(key=>!c[key]||key==='activationDate').map(key=>field(key,labels[key],'date',key==='activationDate'?activationToday():values[key]||activationToday(),'required max="'+activationToday()+'"'+(key==='activationDate'?' readonly':''))).join('')+(target===4?field('activationTicket','Ticket de ativação','text',values.activationTicket||c.activationTicket||'','required maxlength="100"'):'');
+ box.innerHTML=kanbanDateFields.slice(0,target).filter(key=>!c[key]||key==='activationDate').map(key=>field(key,labels[key],'date',values[key]||activationToday(),'required max="'+activationToday()+'"')).join('')+(target===4?field('activationTicket','Ticket de ativação','text',values.activationTicket||c.activationTicket||'','required maxlength="100"'):'');
  // As opções são parte do mesmo rascunho; não redefinir a proteção ao trocar o destino.
 }
 async function saveKanbanMove(event,id){
