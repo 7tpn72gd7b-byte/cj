@@ -1,3 +1,8 @@
+## Versão 57 — 01/12/2026
+
+- A ativação da carteira sugere a data atual de Brasília e permite escolher a data real no formulário e no Kanban.
+- Datas futuras e anteriores ao início da implantação são rejeitadas.
+
 ## Versão 56.1 — 13/11/2026
 
 - Rodapé centralizado em duas linhas, com separação entre direitos autorais e crédito de desenvolvimento.
