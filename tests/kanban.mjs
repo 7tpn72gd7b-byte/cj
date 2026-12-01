@@ -12,6 +12,11 @@ assert.ok(run('kanbanTransition(client,1,{contractPortal:"2026-11-12"},"2026-11-
 assert.ok(run('kanbanTransition(client,0,{},"2026-11-11")').error);
 ctx.ready={...ctx.client,contractPortal:'2026-11-02',contractSigned:'2026-11-03',implementation:'2026-11-04',activationDate:'2026-11-06',activationSeller:'Vendedor original'};
 assert.ok(run('kanbanTransition(ready,4,{activationTicket:""},"2026-11-11")').error);
+assert.equal(run('kanbanTransition(ready,4,{activationTicket:"123",activationDate:"2026-11-08"},"2026-11-11")').data.activationDate,'2026-11-08');
+for(const date of ['','2026-11-03','2026-11-12','2026-11-31']){
+ ctx.activationDate=date;
+ assert.ok(run('kanbanTransition(ready,4,{activationTicket:"123",activationDate},"2026-11-11")').error);
+}
 const moved=run('kanbanTransition(ready,4,{activationTicket:"123"},"2026-11-11")');
 assert.equal(moved.data.activationDate,'2026-11-11');assert.equal(moved.data.activationStatus,'Ativada');assert.equal(moved.data.activationSeller,'Vendedor original');assert.equal(moved.data.postActivation,true);assert.equal(ctx.ready.activationDate,'2026-11-06');
 assert.ok(run('kanbanTransition({...ready,activationStatus:"Ativada"},3,{},"2026-11-11")').error);

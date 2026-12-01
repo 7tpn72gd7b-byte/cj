@@ -9,7 +9,7 @@ function kanbanTransition(c,target,values,day){
  const from=kanbanStage(c);if(!Number.isInteger(target)||target<=from||target>4)return {error:'Arraste para uma etapa seguinte. Para corrigir etapas anteriores, edite as datas do cadastro.'};
  const next={...c};
  // Apenas datas realmente informadas: não inventar marcos antigos ao pular colunas.
- for(let i=0;i<target;i++){const key=kanbanDateFields[i];if(key==='activationDate')next[key]=day;else if(!next[key])next[key]=String(values[key]||'').trim();if(!dayDate(next[key]))return {error:'Informe uma data válida para '+labels[key]+'.'};if(next[key]>day)return {error:labels[key]+': use a data em que a etapa aconteceu, até hoje.'}}
+ for(let i=0;i<target;i++){const key=kanbanDateFields[i];if(key==='activationDate')next[key]=String(values[key]??day).trim();else if(!next[key])next[key]=String(values[key]||'').trim();if(!dayDate(next[key]))return {error:'Informe uma data válida para '+labels[key]+'.'};if(next[key]>day)return {error:labels[key]+': use a data em que a etapa aconteceu, até hoje.'}}
  const issue=clientDateMessage(next);if(issue)return {error:issue};
  for(const [a,b]of [['arrival','contractPortal'],['contractPortal','contractSigned'],['contractSigned','implementation'],['implementation','activationDate']])if(next[a]&&next[b]&&next[b]<next[a])return {error:labels[b]+' não pode ser anterior a '+labels[a]+'.'};
  if(target===4){const ticket=String(values.activationTicket||'').trim();if(!ticket||ticket.length>100)return {error:'Informe o ticket de ativação, com até 100 caracteres.'};next.activationTicket=ticket;next.activationStatus='Ativada';next.postActivation=true;captureActivationSeller(next,c)}
@@ -54,18 +54,23 @@ function kanbanMove(id,target=null){
 function kanbanMoveFields(id){
  const c=db.clients.find(c=>c.id===id),box=$('kanbanMoveFields'),form=$('kanbanMoveForm');if(!c||!box||!form)return;
  const values=Object.fromEntries(new FormData(form)),target=Number(form.elements.target.value);
- box.innerHTML=kanbanDateFields.slice(0,target).filter(key=>!c[key]||key==='activationDate').map(key=>field(key,labels[key],'date',key==='activationDate'?activationToday():values[key]||activationToday(),'required max="'+activationToday()+'"'+(key==='activationDate'?' readonly':''))).join('')+(target===4?field('activationTicket','Ticket de ativação','text',values.activationTicket||c.activationTicket||'','required maxlength="100"'):'');
+ box.innerHTML=kanbanDateFields.slice(0,target).filter(key=>!c[key]||key==='activationDate').map(key=>field(key,labels[key],'date',values[key]||activationToday(),'required max="'+activationToday()+'"')).join('')+(target===4?field('activationTicket','Ticket de ativação','text',values.activationTicket||c.activationTicket||'','required maxlength="100"'):'');
  // As opções são parte do mesmo rascunho; não redefinir a proteção ao trocar o destino.
 }
-function saveKanbanMove(event,id){
+async function saveKanbanMove(event,id){
  event.preventDefault();const c=db.clients.find(c=>c.id===id),form=event.target,error=$('kanbanMoveError');
  if(!c||JSON.stringify(c)!==kanbanMoveSnapshot){error.textContent='O cadastro mudou enquanto a confirmação estava aberta. Feche e tente novamente.';return}
  if(cloudConflict){error.textContent='Resolva o conflito de sincronização antes de avançar a etapa.';return}
  const values=Object.fromEntries(new FormData(form)),target=Number(values.target),result=kanbanTransition(c,target,values,activationToday());if(result.error){error.textContent=result.error;return}
  const before=JSON.stringify(db),changes=Object.keys(result.data).filter(k=>JSON.stringify(c[k])!==JSON.stringify(result.data[k]));
  Object.assign(c,result.data);record(id,target===4?'Carteira ativada':'Etapa avançada no Kanban',kanbanStages[target][1]+' · '+changes.map(k=>(labels[k]||k)+': '+(dateFields.includes(k)?fmt(c[k]):typeof c[k]==='boolean'?(c[k]?'Sim':'Não'):c[k])).join(' · '));
- try{save()}catch(e){db=JSON.parse(before);error.textContent='Não foi possível salvar. Tente novamente.';return}
- kanbanClient=id;closeModal();render();toast('Etapa atualizada no cadastro e no Kanban.');
+ let confirmation;
+ try{confirmation=save()}catch(e){db=JSON.parse(before);error.textContent='Não foi possível salvar. Tente novamente.';return}
+ kanbanClient=id;closeModal();render();
+ await confirmation;
+ if(legacyMode)toast('Etapa atualizada neste navegador.');
+ else if(localStorage.getItem('ps_cs_pending')==='1')toast('Etapa preservada neste navegador. Confira o aviso de sincronização.');
+ else toast('Etapa salva no servidor.');
 }
 function kanbanDragStart(event,id){if(kanbanPointer){event.preventDefault();return}const c=db.clients.find(c=>c.id===id);if(!c||kanbanStage(c)===4){event.preventDefault();return}kanbanDragging=id;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',id);event.currentTarget.classList.add('dragging')}
 function kanbanDragEnd(){kanbanDragging='';document.querySelectorAll('.kanban-column.drop-ready,.kanban-card.dragging').forEach(el=>el.classList.remove('drop-ready','dragging'))}
