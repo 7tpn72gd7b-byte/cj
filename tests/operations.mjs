@@ -6,12 +6,18 @@ const day=await readFile('app/day-focus.js','utf8'),work=await readFile('app/ope
 vm.runInContext(day.slice(0,day.indexOf('let dayFocusTab'))+work.slice(0,work.indexOf('const workBaseReports'))+server.slice(server.indexOf('function validISODate'),server.indexOf('function clientDateError')),ctx);
 ctx.client={id:'a',fantasy:'Teste',activationStatus:'Ativada',activationDate:'2026-11-10',postActivation:true,responsible:'Ana'};
 const check=(code,want)=>assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext(code,ctx))),want);
-check('activationWork(client).map(t=>t.due)',['2026-11-17','2026-12-10','2027-01-09']);
-check("workQueue({clients:[client]},'2026-11-17','Ana',true).map(t=>t.taskId)",['post-7']);
-check("workQueue({clients:[client]},'2026-11-17','Outro',true).length",0);
-vm.runInContext("client.csWork=[{...activationWork(client)[0],status:'done',outcome:'Operação confirmada',closedAt:'2026-11-17T12:00:00Z',closedBy:'Ana'}]",ctx);
-check("workQueue({clients:[client]},'2026-11-17','Ana',true).length",0);
+check('activationWork(client).map(t=>t.due)',['2026-12-10','2027-01-09']);
+check("workQueue({clients:[client]},'2026-12-10','Ana',true).map(t=>t.taskId)",['post-30']);
+check("workQueue({clients:[client]},'2026-12-10','Outro',true).length",0);
+vm.runInContext("client.csWork=[{...activationWork(client)[0],status:'done',outcome:'Operação confirmada',closedAt:'2026-12-10T12:00:00Z',closedBy:'Ana'}]",ctx);
+check("workQueue({clients:[client]},'2026-12-10','Ana',true).length",0);
 check('csWorkValidation({clients:[client]})',null);
+check("activationWork({...client,csWork:[],activationDate:'2027-01-31'})[0].due",'2027-02-28');
+check("activationWork({...client,csWork:[],activationDate:'2026-12-03'})[0].due",'2027-01-03');
+check("activationWork({...client,csWork:[{id:'post-7',status:'open',due:'2026-11-17'}]}).map(t=>t.id)",['post-30','post-60']);
+check("activationWork({...client,csWork:[{id:'post-7',status:'open',due:'2026-11-25'}]}).at(-1).due",'2026-11-25');
+check("activationWork({...client,csWork:[{id:'post-7',status:'done',due:'2026-11-17'}]}).at(-1).status",'done');
+
 check("csWorkValidation({clients:[{csWork:[{...client.csWork[0],id:'ticket',type:'handoff',team:'Suporte',ticket:''}]}]})",'Equipe ou ticket do encaminhamento inválido.');
 check("bottleneckModel([client,{id:'b',fantasy:'B',contractPortal:'2026-11-01'},{id:'c',fantasy:'C',implementationConfirmed:true}],'2026-11-11',10).map(g=>[g.rows.length,g.missing])",[[0,0],[1,0],[0,0],[0,0],[0,1]]);
 console.log('Operações: cadência, escopo, conclusão, validação e gargalos conferidos.');

@@ -1,15 +1,28 @@
 // Shared CS work stays with the customer record and follows the existing save/backup flow.
 const postActivationSteps=[
- [7,'Confirmar primeiros dias de uso','Verificar se a operação começou e anotar dúvidas ou bloqueios.'],
  [30,'Revisar adoção e treinamento','Confirmar se a equipe opera sozinha e identificar reforços de treinamento.'],
  [60,'Revisar resultados e riscos','Validar o que melhorou, o que falta e se há risco de cancelamento.']
 ];
 const handoffTeams=['Implantação','Suporte','Financeiro'];
 const workLabels={post:'Pós-ativação',risk:'Plano de ação',handoff:'Encaminhamento'};
 function workCustomer(kind,id,data=db){return (kind==='health'?data.healthClients||[]:data.clients||[]).find(c=>c.id===id)}
+function activationMonthDue(date){
+ const [year,month,day]=date.split('-').map(Number);
+ const lastDay=new Date(Date.UTC(year,month+1,0)).getUTCDate();
+ return new Date(Date.UTC(year,month,Math.min(day,lastDay))).toISOString().slice(0,10);
+}
 function activationWork(c){
- if(!c.postActivation||c.activationStatus!=='Ativada'||!dayDate(c.activationDate))return [];
- return postActivationSteps.map(([days,title,description])=>{const saved=(c.csWork||[]).find(t=>t.id==='post-'+days);return {id:'post-'+days,type:'post',title,description,owner:c.responsible||'',due:datePlus(c.activationDate,days),status:'open',...saved}});
+ const activationDate=dayDate(c.activationDate);
+ if(!c.postActivation||c.activationStatus!=='Ativada'||!activationDate)return [];
+ const savedTasks=c.csWork||[];
+ const legacy=savedTasks.find(task=>task.id==='post-7');
+ const tasks=postActivationSteps.map(([days,title,description])=>{
+  const id='post-'+days,saved=savedTasks.find(task=>task.id===id);
+  const due=days===30?activationMonthDue(activationDate):datePlus(activationDate,days);
+  return {id,type:'post',title,description,owner:c.responsible||'',due,status:'open',...saved};
+ });
+ if(legacy&&(legacy.status!=='open'||legacy.due!==datePlus(activationDate,7)))tasks.push(legacy);
+ return tasks;
 }
 function customerWork(c){return [...activationWork(c),...(c.csWork||[]).filter(t=>t.type!=='post')]}
 function nextCustomerWork(c){return customerWork(c).filter(t=>t.status==='open').sort((a,b)=>a.due.localeCompare(b.due))[0]}
@@ -33,7 +46,7 @@ function workPanel(kind,c){
  const tasks=customerWork(c),open=tasks.filter(t=>t.status==='open').sort((a,b)=>a.due.localeCompare(b.due)),closed=tasks.filter(t=>t.status!=='open');
  const row=t=>`<article class="cs-work-row"><div><small>${workLabels[t.type]}${t.team?' · '+esc(t.team):''}</small><strong>${esc(t.title)}</strong><small>${esc(t.owner||'Sem responsável')} · ${fmt(t.due)}</small></div>${workBadge(t)}<button class="secondary" onclick="${workAction('workDetail',kind,c.id,t.id)}">Abrir</button></article>`;
  const enable=kind==='client'&&c.activationStatus==='Ativada'&&dayDate(c.activationDate)&&!c.postActivation;
- return `<section class="panel cs-work-panel"><div class="cs-work-heading"><div><h3>Acompanhamento do cliente</h3><p class="muted">${open.length} em aberto · ${closed.length} encerrado(s)</p></div><div class="actions"><button class="secondary" onclick="${workAction('workForm',kind,c.id,'risk')}">Novo plano de ação</button><button class="secondary" onclick="${workAction('workForm',kind,c.id,'handoff')}">Registrar encaminhamento</button></div></div>${enable?`<p class="hint">Carteira já ativada. Se quiser incluir os retornos de 7, 30 e 60 dias, use a data de ativação registrada. Os prazos que passaram aparecerão como vencidos.</p><button class="secondary" onclick="${workAction('enableActivationWork',c.id)}">Iniciar pós-ativação</button>`:''}${open.map(row).join('')||'<p class="muted">Nenhuma ação em aberto.</p>'}${closed.length?`<details><summary>Histórico de ações (${closed.length})</summary>${closed.map(row).join('')}</details>`:''}</section>`;
+ return `<section class="panel cs-work-panel"><div class="cs-work-heading"><div><h3>Acompanhamento do cliente</h3><p class="muted">${open.length} em aberto · ${closed.length} encerrado(s)</p></div><div class="actions"><button class="secondary" onclick="${workAction('workForm',kind,c.id,'risk')}">Novo plano de ação</button><button class="secondary" onclick="${workAction('workForm',kind,c.id,'handoff')}">Registrar encaminhamento</button></div></div>${enable?`<p class="hint">Carteira já ativada. Se quiser incluir os retornos de 1 mês e 60 dias, use a data de ativação registrada. Os prazos que passaram aparecerão como vencidos.</p><button class="secondary" onclick="${workAction('enableActivationWork',c.id)}">Iniciar pós-ativação</button>`:''}${open.map(row).join('')||'<p class="muted">Nenhuma ação em aberto.</p>'}${closed.length?`<details><summary>Histórico de ações (${closed.length})</summary>${closed.map(row).join('')}</details>`:''}</section>`;
 }
 function workBack(kind,id){if(kind==='health')healthDetail(id);else detail(id)}
 function enableActivationWork(id){

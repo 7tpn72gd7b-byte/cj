@@ -1,3 +1,8 @@
+## Versão 58.1 — 03/12/2026
+
+- O primeiro lembrete pós-ativação é sugerido um mês após a data da ativação, sem o aviso automático de 7 dias.
+- Preserva retornos concluídos ou cancelados, reagendamentos manuais e o lembrete de 60 dias.
+
 ## Versão 58 — 01/12/2026
 
 - Administradores podem criar e conferir um backup manual no servidor pela área Backup.
